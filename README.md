@@ -1,76 +1,90 @@
-# Siamese Networks + InfoNCE for Face Recognition
+<h1 align="center">Siamese Face Recognition</h1>
 
-A minimal, single-file, hackable walkthrough of metric learning for face recognition.
-Everything lives in one notebook: `siamese_face_recognition.ipynb`.
+<p align="center">
+  Learn a face <em>embedding</em>, not a classifier — so recognising a new person costs one photo, not a retrain.
+  <br/>
+  Everything in one runnable notebook.
+</p>
 
-Instead of training a classifier over a fixed set of people, we learn an **embedding** in which
-distance means identity. That makes recognising a *new* person free: embed one photo, append the
-vector, done — no retraining, no output layer to reshape.
+<p align="center">
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white">
+  <img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-2.7%2B-EE4C2C?logo=pytorch&logoColor=white">
+  <img alt="Notebook" src="https://img.shields.io/badge/Jupyter-notebook-F37626?logo=jupyter&logoColor=white">
+  <img alt="AUC" src="https://img.shields.io/badge/AUC-0.982-2ea44f">
+  <img alt="One-shot" src="https://img.shields.io/badge/one--shot%20300--way-50%25-2ea44f">
+</p>
 
-## Setup
+---
 
-```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-jupyter lab
+## How it works
+
+One CNN embeds both images. Distance in that embedding space *is* identity.
+
+```mermaid
+flowchart LR
+    A["Face A"] --> F1["CNN f<br/>(shared weights)"]
+    B["Face B"] --> F2["CNN f<br/>(shared weights)"]
+    F1 --> EA["embedding a"]
+    F2 --> EB["embedding b"]
+    EA --> D{"distance<br/>‖a − b‖"}
+    EB --> D
+    D -->|small| S["same person"]
+    D -->|large| X["different people"]
+
+    style F1 fill:#EE4C2C,color:#fff
+    style F2 fill:#EE4C2C,color:#fff
+    style S fill:#2ea44f,color:#fff
+    style X fill:#d1242f,color:#fff
 ```
 
-Then open `siamese_face_recognition.ipynb` and run top to bottom (~6 min, of which ~2 min is
-training). The first run downloads LFW (~200 MB) and caches it in `~/scikit_learn_data`.
+Training uses **InfoNCE**: sample only *positive* pairs, then treat each batch as a lineup — match every
+anchor to its true partner against all other images in the batch as distractors. A batch of 256 pairs
+yields 65,280 negatives for free, and the softmax focuses on the hardest ones automatically.
 
-`requirements.txt` points at the CUDA 12.8 PyTorch index (needed for Blackwell / sm_120 GPUs).
-On a CPU-only machine, drop the `--extra-index-url` line and the plain PyPI wheels work fine.
+## Quickstart
 
-## What it covers
+```bash
+python3 -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+jupyter lab   # open siamese_face_recognition.ipynb and run top to bottom
+```
 
-1. **LFW**, 9,164 faces / 1,680 identities, split **by identity** — 1,380 to train on,
-   **300 the model never sees**. Every reported number is on unseen identities.
-2. A **positive-pair sampler** — InfoNCE needs no labelled negatives, because in a batch of `B`
-   positive pairs every off-diagonal combination is already a different person.
-3. A small VGG-style **embedding CNN**, L2-normalised onto the unit sphere.
-4. **InfoNCE loss** in ten lines: cross-entropy over the `B x B` cosine-similarity matrix with the
-   diagonal as the correct class — including the false-negative masking most tutorials skip.
-5. **Verification**: threshold chosen on training identities, then frozen and applied to unseen ones.
-   Distance histograms, ROC/AUC, EER, and a look at the most confident mistakes.
-6. **One-shot identification**: enrol one photo each of 300 unseen people, identify the rest by
-   nearest neighbour.
-7. **Baselines and ablations**: raw pixels, PCA/eigenfaces, and a head-to-head against classic
-   contrastive loss on identical data and schedule.
-8. A **playground** section: every knob, what it measurably does, and exercises.
+Takes ~6 minutes (2 of them training). LFW downloads automatically on first run.
+
+> **CPU-only machine?** Remove the `--extra-index-url` line from `requirements.txt`.
+> It targets CUDA 12.8, needed only for Blackwell-generation GPUs.
 
 ## Results
 
-On the 300 held-out identities, with the shipped defaults (~2 min training):
+Measured on **300 identities the model never saw during training**:
 
-| method | verification AUC | one-shot rank-1 |
-|---|---|---|
-| raw pixels (no learning) | 0.649 | 5.1% |
-| PCA / eigenfaces (best of 4 configs) | 0.654 | 7.3% |
-| contrastive loss | 0.935 | 13.2% |
+| Method | Verification AUC | One-shot accuracy |
+| :--- | :---: | :---: |
+| Raw pixels | 0.649 | 5.1% |
+| PCA / eigenfaces | 0.654 | 7.3% |
+| Contrastive loss | 0.935 | 13.2% |
 | **Siamese + InfoNCE** | **0.982** | **50.1%** |
 
-One-shot rank-1 is a 300-way problem, so chance is 0.33% — the trained embedding is ~150x chance.
-Rank-5 is 74.1%, EER 6.5%. With 3 enrolment photos per person instead of 1, rank-1 reaches 73.4%.
+One-shot is a 300-way problem, so chance is 0.33% — roughly **150× chance** from a single enrolled
+photo per person. Rank-5: 74.1%. Equal error rate: 6.5%.
 
-## Two findings worth reading the notebook for
+## What's in the notebook
 
-**The widely-copied `temperature = 0.07` default is wrong here.** Sweeping it shows a plateau
-between 0.01 and 0.03 and a clear decline after, so the default here is 0.02. AUC and one-shot
-accuracy also peak at *different* temperatures, which is a caution against tuning to one metric.
+| Section | |
+| :--- | :--- |
+| **Data** | LFW, 9,164 faces, 1,680 people — split **by identity**, never by image |
+| **Pairs** | Positive-pair sampler; negatives come free from the batch |
+| **Model** | Small VGG-style CNN, L2-normalised embeddings |
+| **Loss** | InfoNCE in 10 lines, including the false-negative masking most tutorials skip |
+| **Verification** | Threshold tuned on train identities, frozen, then applied to unseen ones |
+| **Identification** | Enrol 1 photo per person, identify by nearest neighbour |
+| **Baselines** | Raw pixels, eigenfaces, and contrastive loss head-to-head |
+| **Playground** | Every knob, what it measurably does, and exercises |
 
-**Temperature and batch size do not compose.** Batch 512 clearly beat 256 at `t=0.07`
-(49.8% vs 47.8%), but at `t=0.03` it was no better (49.0% vs 50.3%). Both knobs control how hard the
-loss leans on hard negatives, so their gains overlap instead of adding.
+## Why the numbers are trustworthy
 
-Sweep numbers are single-seed — treat sub-1-point differences as noise.
-
-## Notes on methodology
-
-* The train/test split is on **identity**, never on images. Splitting images randomly would put the
-  same person in both halves and measure memorisation instead of recognition.
-* The verification threshold is tuned on **training** identities only, then frozen. The gap between
-  validation and test accuracy is a direct measurement of overfitting to identity.
-* The eigenfaces baseline is given four configurations and quoted at its best, while the Siamese
-  model gets no test-set tuning. That double standard is deliberate — it cuts against the headline
-  result, which is the only way the comparison means anything.
+- **Split by identity.** Splitting images randomly would put the same person in both halves and
+  measure memorisation instead of recognition.
+- **No threshold tuning on test.** It is chosen on training identities, then frozen.
+- **Baselines are tuned, the model is not.** Eigenfaces gets four configurations and is quoted at its
+  best. That handicap is deliberate — it is the only way the comparison means anything.
