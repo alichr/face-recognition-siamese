@@ -1,0 +1,20 @@
+# virtualenv
+venv/
+.venv/
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# jupyter — commit notebooks WITHOUT outputs
+.ipynb_checkpoints/
+*.executed.ipynb
+
+# trained artifacts (reproducible by running the notebook, ~2 min on a GPU)
+*.pt
+
+# local editor / tooling config
+.claude/
+.vscode/
+.idea/

@@ -1,0 +1,16 @@
+# Install with:
+#   python3 -m venv venv && source venv/bin/activate
+#   pip install -r requirements.txt
+#
+# torch/torchvision come from the CUDA 12.8 index below (needed for
+# Blackwell / RTX PRO 6000, sm_120). CPU-only machines can drop the
+# --extra-index-url line and plain PyPI wheels will work fine.
+--extra-index-url https://download.pytorch.org/whl/cu128
+
+torch>=2.7
+torchvision>=0.22
+numpy
+scikit-learn
+matplotlib
+jupyterlab
+ipywidgets
