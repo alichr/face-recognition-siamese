@@ -68,6 +68,37 @@ Measured on **300 identities the model never saw during training**:
 One-shot is a 300-way problem, so chance is 0.33% — roughly **150× chance** from a single enrolled
 photo per person. Rank-5: 74.1%. Equal error rate: 6.5%.
 
+## Backbone ablation
+
+Does the embedding get better with a stronger vision backbone? `ablation/ablation_study.py` runs four
+pipelines through the identical split, pair sampler, schedule and InfoNCE loss — only the backbone and
+what is trainable change.
+
+| Backbone | Init | Trained | AUC | One-shot | Trainable |
+| :--- | :--- | :--- | :---: | :---: | ---: |
+| Scratch CNN | random | everything | 0.984 | 55.3% | 3.42M |
+| ResNet18 | ImageNet | everything | 0.982 | 56.5% | 11.24M |
+| **CLIP ViT-B/16** | CLIP, frozen | MLP head | **0.998** | **86.1%** | 328K |
+| DINOv3 ViT-B/16 | DINOv3, frozen | MLP head | 0.988 | 68.8% | 459K |
+
+A frozen CLIP tower with a 328K-parameter head beats full fine-tuning by 30 points of one-shot
+accuracy. Treat that with care: untrained CLIP features already score 73% here with *no* training, so
+the lead may reflect celebrities memorised from captioned web photos rather than better face features —
+"unseen" is strictly true only for the from-scratch row.
+
+```bash
+cd ablation
+../venv/bin/python ablation_study.py --all   # ~40 min on one GPU -> results/
+../venv/bin/python build_cvpr_fig.py         # t-SNE figure   (vector PDF + PNG)
+../venv/bin/python build_cvpr_table.py       # results table  (LaTeX + PDF + PNG)
+../venv/bin/python build_pdfs.py             # one-page PDF reports
+../venv/bin/python build_reports.py          # standalone HTML reports
+```
+
+Per-run metrics, embeddings and t-SNE coordinates land in `ablation/results/`; the paper-ready figure,
+`booktabs` table and reports land in `ablation/reports/`. Both directories are gitignored — everything
+is reproducible from the scripts. Single seed; differences under ~1 AUC point are noise.
+
 ## What's in the notebook
 
 | Section | |

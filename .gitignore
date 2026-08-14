@@ -14,6 +14,11 @@ __pycache__/
 # trained artifacts (reproducible by running the notebook, ~2 min on a GPU)
 *.pt
 
+# ablation study outputs (regenerate with: ablation_study.py --all, then the report builders)
+ablation/results/
+ablation/reports/
+ablation/IMPLEMENTATION_PLAN.md
+
 # local editor / tooling config
 .claude/
 .vscode/
